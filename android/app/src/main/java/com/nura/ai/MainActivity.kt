@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.webkit.GeolocationPermissions
 import android.webkit.PermissionRequest
@@ -40,6 +41,10 @@ class MainActivity : AppCompatActivity() {
         fileUploadCallback?.onReceiveValue(uris)
         fileUploadCallback = null
     }
+
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { /* Result checked dynamically before posting notifications */ }
 
     private val runtimePermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -84,6 +89,13 @@ class MainActivity : AppCompatActivity() {
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
             .build()
 
+        ReminderReceiver.ensureChannel(this)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+
         webView = WebView(this).apply {
             setBackgroundColor(Color.parseColor("#060D1F"))
             settings.apply {
@@ -96,6 +108,7 @@ class MainActivity : AppCompatActivity() {
                 cacheMode = WebSettings.LOAD_DEFAULT
                 mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             }
+            addJavascriptInterface(NuraNativeBridge(this@MainActivity, this), "NuraNative")
 
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(

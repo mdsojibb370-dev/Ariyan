@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import type {User} from '../lib/firebase';
 import {usePWAInstall} from '../hooks/usePWAInstall';
+import {isAndroidNativeApp} from '../lib/nativeBridge';
 import type {
   AppLanguage,
   ConsentPromptState,
@@ -466,6 +467,7 @@ export function PrivacyView({
 }
 
 export function PermissionCenterView() {
+  const nativeReady = isAndroidNativeApp();
   const [statuses, setStatuses] = useState<Record<string, string>>({});
 
   const checkPerms = async () => {
@@ -481,6 +483,16 @@ export function PermissionCenterView() {
         }
       }
     }
+    if (nativeReady && window.NuraNative) {
+      try {
+        out['notif-access'] = window.NuraNative.isNotificationAccessEnabled()
+          ? 'granted'
+          : 'not granted';
+      } catch {
+        out['notif-access'] = 'unknown';
+      }
+      out.background = 'supported (AlarmManager)';
+    }
     setStatuses(out);
   };
 
@@ -493,33 +505,76 @@ export function PermissionCenterView() {
     {key: 'camera', label: 'Camera', desc: 'Capture photos for visual Q&A & OCR', native: false},
     {key: 'notifications', label: 'Notifications', desc: 'Scheduled reminder alerts', native: false},
     {key: 'geolocation', label: 'Location', desc: 'Optional GPS weather lookup', native: false},
-    {key: 'notif-access', label: 'Notification Access', desc: 'WhatsApp/Messenger reply drafting (native APK)', native: true},
-    {key: 'accessibility', label: 'Accessibility Service', desc: 'User-approved phone actions (native APK)', native: true},
-    {key: 'media-proj', label: 'Screen Capture (MediaProjection)', desc: 'Per-session explicit screen analysis (native APK)', native: true},
-    {key: 'background', label: 'Background Execution', desc: 'WorkManager scheduling (native APK)', native: true},
+    {key: 'notif-access', label: 'Notification Access', desc: 'WhatsApp/Messenger reply drafting (native APK)', native: true, bridged: true},
+    {key: 'background', label: 'Background Execution', desc: 'AlarmManager reminder delivery (native APK)', native: true, bridged: true},
+    {key: 'accessibility', label: 'Accessibility Service', desc: 'User-approved phone actions (blueprint only)', native: true, bridged: false},
+    {key: 'media-proj', label: 'Screen Capture (MediaProjection)', desc: 'Per-session explicit screen analysis (blueprint only)', native: true, bridged: false},
   ];
 
   return (
     <div className="max-w-3xl mx-auto w-full space-y-5">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-display text-2xl font-bold">Permission Center</h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">Truthful live permission state — requested only when needed.</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            {nativeReady
+              ? 'Running inside Nura AI Android APK — live native status shown below.'
+              : 'Truthful live permission state — requested only when needed.'}
+          </p>
         </div>
-        <button onClick={checkPerms} className="min-h-[38px] px-3.5 rounded-xl nura-surface text-xs font-semibold">Refresh</button>
+        <div className="flex items-center gap-2">
+          {nativeReady && (
+            <button
+              onClick={() => window.NuraNative?.openAppSettings()}
+              className="min-h-[38px] px-3.5 rounded-xl nura-elevated text-xs font-semibold"
+            >
+              App Settings
+            </button>
+          )}
+          <button onClick={() => void checkPerms()} className="min-h-[38px] px-3.5 rounded-xl nura-surface text-xs font-semibold">
+            Refresh
+          </button>
+        </div>
       </div>
       <div className="rounded-2xl nura-surface divide-y divide-slate-200 dark:divide-slate-800/80 overflow-hidden">
-        {rows.map((r) => (
-          <div key={r.key} className="p-4 flex items-center justify-between gap-4">
-            <div>
-              <p className="text-sm font-semibold">{r.label}</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">{r.desc}</p>
+        {rows.map((r) => {
+          const live = !r.native || (nativeReady && r.bridged);
+          const statusText = live
+            ? statuses[r.key] || 'Prompt on use'
+            : nativeReady
+              ? 'Not enabled in build'
+              : 'Native APK required';
+          const isNotifAction = nativeReady && r.key === 'notif-access';
+          return (
+            <div key={r.key} className="p-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold">{r.label}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{r.desc}</p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <span
+                  className={`text-xs font-medium ${
+                    statusText === 'granted' || statusText.startsWith('supported')
+                      ? 'text-emerald-500'
+                      : statusText === 'not granted' || statusText === 'denied'
+                        ? 'text-amber-500'
+                        : 'text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  {statusText}
+                </span>
+                {isNotifAction && (
+                  <button
+                    onClick={() => window.NuraNative?.openNotificationAccessSettings()}
+                    className="min-h-[34px] px-3 rounded-lg bg-[#2563EB] text-white text-xs font-semibold"
+                  >
+                    {statuses['notif-access'] === 'granted' ? 'Manage' : 'Grant Access'}
+                  </button>
+                )}
+              </div>
             </div>
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400 shrink-0">
-              {r.native ? 'Native APK required' : statuses[r.key] || 'Prompt on use'}
-            </span>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

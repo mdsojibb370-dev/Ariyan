@@ -24,6 +24,12 @@ import {
   saveReplyDraftLocal,
   loadReplyDraftsLocal,
 } from '../lib/store';
+import {
+  isAndroidNativeApp,
+  loadNativeNotifications,
+  scheduleNativeReminder,
+  type NativeNotificationItem,
+} from '../lib/nativeBridge';
 import type {
   AppLanguage,
   ConsentPromptState,
@@ -286,10 +292,13 @@ export function ReminderManagerView({
   const add = () => {
     if (!title.trim()) return;
     const now = new Date().toISOString();
+    const cleanTitle = title.trim();
+    const cleanNotes = notes.trim();
+    scheduleNativeReminder(cleanTitle, cleanNotes || 'Scheduled Nura AI reminder', scheduledAt);
     onSave({
       id: makeId('rem'),
-      title: title.trim(),
-      notes: notes.trim(),
+      title: cleanTitle,
+      notes: cleanNotes,
       scheduledAt,
       repeatRule,
       enabled: true,
@@ -529,6 +538,21 @@ export function ReplyAssistantView({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [saved, setSaved] = useState<ReplyDraftItem[]>(() => loadReplyDraftsLocal());
+  const [nativeNotifs, setNativeNotifs] = useState<NativeNotificationItem[]>([]);
+  const [selectedNotifKey, setSelectedNotifKey] = useState<string | null>(null);
+  const nativeReady = isAndroidNativeApp();
+
+  const refreshNativeNotifs = () => {
+    if (!nativeReady) return;
+    if (!window.NuraNative?.isNotificationAccessEnabled()) {
+      window.NuraNative?.openNotificationAccessSettings();
+      setNotice('Enable Notification Access for Nura AI in Android Settings, then tap Load Notifications again.');
+      return;
+    }
+    const items = loadNativeNotifications();
+    setNativeNotifs(items);
+    setNotice(items.length > 0 ? `Loaded ${items.length} recent notifications.` : 'No unread WhatsApp/Messenger notifications captured yet.');
+  };
 
   const generateDrafts = async () => {
     if (!incomingText.trim()) return;
@@ -560,15 +584,24 @@ export function ReplyAssistantView({
 
   const confirmAndCopy = () => {
     if (!selectedText.trim()) return;
+    const canDirectReply = Boolean(nativeReady && selectedNotifKey);
     onRequestConsent({
       open: true,
       title: `Approve ${sourceApp === 'whatsapp' ? 'WhatsApp' : 'Messenger'} Reply`,
-      explanation: 'Nura AI never sends messages automatically. Confirm to approve and copy this reply (on the native Android build, this triggers the official Notification Reply action only after confirmation).',
+      explanation: canDirectReply
+        ? 'Nura AI will send this reply using Android’s official Notification Reply action only after you confirm below.'
+        : 'Nura AI never sends messages automatically. Confirm to approve and copy this reply.',
       permissionLabel: 'Notification Listener + User Confirmation',
       previewContent: `To: ${senderName || 'Contact'} (${sourceApp})\n\n${selectedText}`,
-      confirmLabel: 'Confirm & Copy Reply',
+      confirmLabel: canDirectReply ? 'Confirm & Send Reply' : 'Confirm & Copy Reply',
       onConfirm: async () => {
-        await navigator.clipboard?.writeText(selectedText);
+        let sentNatively = false;
+        if (canDirectReply && selectedNotifKey && window.NuraNative) {
+          sentNatively = window.NuraNative.sendConfirmedNotificationReply(selectedNotifKey, selectedText);
+        }
+        if (!sentNatively) {
+          await navigator.clipboard?.writeText(selectedText);
+        }
         const record: ReplyDraftItem = {
           id: makeId('rep'),
           sourceApp,
@@ -582,19 +615,51 @@ export function ReplyAssistantView({
         };
         saveReplyDraftLocal(record);
         setSaved(loadReplyDraftsLocal());
-        setNotice('Reply approved and copied to clipboard.');
+        setNotice(sentNatively ? 'Reply sent via official Android Notification Reply.' : 'Reply approved and copied to clipboard.');
       },
     });
   };
 
   return (
     <div className="max-w-4xl mx-auto w-full space-y-6">
-      <div>
-        <h2 className="font-display text-2xl font-bold">{t.replyAssistant}</h2>
-        <p className="text-xs text-slate-500 dark:text-slate-400">
-          Paste an incoming WhatsApp or Messenger message to draft replies. Direct OS notification reading requires the native Android APK with explicit Notification Listener permission.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="font-display text-2xl font-bold">{t.replyAssistant}</h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            {nativeReady
+              ? 'Load unread WhatsApp/Messenger notifications with permission, edit the draft, and confirm before replying.'
+              : 'Paste an incoming WhatsApp or Messenger message to draft replies. Inside the Android APK, you can also load notifications directly with explicit permission.'}
+          </p>
+        </div>
+        {nativeReady && (
+          <button onClick={refreshNativeNotifs} className="min-h-[40px] px-4 rounded-xl nura-surface text-xs font-semibold">
+            {window.NuraNative?.isNotificationAccessEnabled() ? 'Load Android Notifications' : 'Grant Notification Access'}
+          </button>
+        )}
       </div>
+
+      {nativeNotifs.length > 0 && (
+        <div className="rounded-2xl nura-surface p-4 space-y-2">
+          <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Captured notifications</p>
+          <div className="divide-y divide-slate-200 dark:divide-slate-800/80">
+            {nativeNotifs.map((n) => (
+              <button
+                key={n.key}
+                onClick={() => {
+                  setSelectedNotifKey(n.canReply ? n.key : null);
+                  setSourceApp(n.sourceApp);
+                  setSenderName(n.senderName);
+                  setIncomingText(n.text);
+                }}
+                className="w-full py-2.5 text-left hover:opacity-80"
+              >
+                <p className="text-xs font-semibold">{n.sourceApp} · {n.senderName}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{n.text}</p>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="rounded-2xl nura-surface p-5 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
