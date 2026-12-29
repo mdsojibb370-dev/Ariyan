@@ -224,11 +224,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
+      - name: Accept Android SDK licenses and install SDK 35
+        shell: bash
+        run: |
+          SDK_BIN="\${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "\$SDK_BIN" ]; then
+            SDK_BIN="\$(command -v sdkmanager)"
+          fi
+          yes | "\$SDK_BIN" --licenses > /dev/null || true
+          "\$SDK_BIN" "platforms;android-35" "build-tools;35.0.0"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
