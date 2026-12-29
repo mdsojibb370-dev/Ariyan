@@ -32,6 +32,7 @@ jobs:
       - name: Bundle web assets inside Android APK
         run: |
           mkdir -p android/app/src/main/assets/www
+          rm -rf android/app/src/main/assets/www/*
           cp -r dist/* android/app/src/main/assets/www/
 
       - name: Set up JDK 17

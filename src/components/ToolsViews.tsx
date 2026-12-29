@@ -129,15 +129,41 @@ export function WeatherView({language}: {language: AppLanguage}) {
   const [error, setError] = useState<string | null>(null);
   const [weather, setWeather] = useState<WeatherResponse | null>(null);
 
+  const fetchOpenMeteoDirect = async (lat: number, lon: number, locationName: string, country: string): Promise<WeatherResponse> => {
+    const forecastResp = await fetch(
+      `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=auto`,
+    );
+    if (!forecastResp.ok) throw new Error('Unable to reach Open-Meteo forecast service.');
+    const data = (await forecastResp.json()) as WeatherResponse['data'];
+    return {
+      locationName,
+      country,
+      data,
+    };
+  };
+
   const fetchByCity = async (targetCity = city) => {
     if (!targetCity.trim()) return;
     setLoading(true);
     setError(null);
     try {
       const resp = await fetch(`/api/weather?city=${encodeURIComponent(targetCity.trim())}`);
-      const json = (await resp.json()) as WeatherResponse & {error?: string};
-      if (!resp.ok) throw new Error(json.error || 'Weather lookup failed');
-      setWeather(json);
+      if (resp.ok) {
+        const json = (await resp.json()) as WeatherResponse;
+        setWeather(json);
+        return;
+      }
+      // Standalone APK fallback directly to Open-Meteo (no API key needed)
+      const geoResp = await fetch(
+        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(targetCity.trim())}&count=1&language=en&format=json`,
+      );
+      if (!geoResp.ok) throw new Error('City lookup failed');
+      const geoData = (await geoResp.json()) as {
+        results?: Array<{name: string; country?: string; latitude: number; longitude: number}>;
+      };
+      const first = geoData.results?.[0];
+      if (!first) throw new Error('City not found.');
+      setWeather(await fetchOpenMeteoDirect(first.latitude, first.longitude, first.name, first.country || ''));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to fetch weather.');
     } finally {
@@ -156,9 +182,12 @@ export function WeatherView({language}: {language: AppLanguage}) {
       async (pos) => {
         try {
           const resp = await fetch(`/api/weather?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`);
-          const json = (await resp.json()) as WeatherResponse & {error?: string};
-          if (!resp.ok) throw new Error(json.error || 'Location weather failed');
-          setWeather(json);
+          if (resp.ok) {
+            const json = (await resp.json()) as WeatherResponse;
+            setWeather(json);
+            return;
+          }
+          setWeather(await fetchOpenMeteoDirect(pos.coords.latitude, pos.coords.longitude, 'Current Location', 'GPS'));
         } catch (err) {
           setError(err instanceof Error ? err.message : 'Unable to load location weather.');
         } finally {
