@@ -1,0 +1,6 @@
+{
+  "name": "Nura AI",
+  "description": "Next-generation bilingual (English & Bengali) AI assistant PWA with multi-provider chat, voice, vision, reminders, weather, reply drafting, Avatar Studio, and Kotlin/Jetpack Compose Android App Builder.",
+  "requestFramePermissions": ["microphone", "camera", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

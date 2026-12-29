@@ -1,0 +1,324 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'language', 'theme', 'avatarStyle', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'photoURL', 'language', 'theme',
+          'avatarStyle', 'avatarExpression', 'activeProvider', 'activeModel',
+          'voiceLang', 'voiceName', 'voiceSpeed', 'voicePitch', 'tier',
+          'createdAt', 'updatedAt'
+        ])
+        && data.uid == userId
+        && isValidString(data.displayName, 1, 80)
+        && (!('email' in data) || isValidString(data.email, 3, 160))
+        && (!('photoURL' in data) || isValidString(data.photoURL, 0, 500))
+        && data.language in ['en', 'bn']
+        && data.theme in ['dark', 'light', 'system']
+        && data.avatarStyle in ['orbital', 'aurora', 'prism', 'minimal']
+        && (!('avatarExpression' in data) || data.avatarExpression in ['neutral', 'happy', 'focused', 'curious'])
+        && (!('activeProvider' in data) || data.activeProvider in ['gemini', 'groq', 'openai-compatible'])
+        && (!('activeModel' in data) || isValidString(data.activeModel, 1, 80))
+        && (!('voiceLang' in data) || data.voiceLang in ['en-US', 'bn-BD', 'hi-IN'])
+        && (!('voiceName' in data) || isValidString(data.voiceName, 1, 40))
+        && (!('voiceSpeed' in data) || (data.voiceSpeed is number && data.voiceSpeed >= 0.5 && data.voiceSpeed <= 2.0))
+        && (!('voicePitch' in data) || (data.voicePitch is number && data.voicePitch >= 0.5 && data.voicePitch <= 2.0))
+        && (!('tier' in data) || data.tier == 'free')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidConversation(data, userId) {
+      return data.keys().hasAll(['ownerId', 'title', 'provider', 'model', 'messageCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'provider', 'model', 'language',
+          'messageCount', 'pinned', 'lastPreview', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isValidString(data.title, 1, 120)
+        && data.provider in ['gemini', 'groq', 'openai-compatible']
+        && isValidString(data.model, 1, 80)
+        && (!('language' in data) || data.language in ['en', 'bn', 'hi', 'auto'])
+        && data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 5000
+        && (!('pinned' in data) || data.pinned is bool)
+        && (!('lastPreview' in data) || isValidString(data.lastPreview, 0, 240))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMessage(data, userId) {
+      return data.keys().hasAll(['ownerId', 'role', 'content', 'createdAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'role', 'content', 'provider', 'model',
+          'tokenEstimate', 'attachmentLabel', 'createdAt'
+        ])
+        && data.ownerId == userId
+        && data.role in ['user', 'assistant', 'system']
+        && isValidString(data.content, 1, 30000)
+        && (!('provider' in data) || data.provider in ['gemini', 'groq', 'openai-compatible'])
+        && (!('model' in data) || isValidString(data.model, 1, 80))
+        && (!('tokenEstimate' in data) || (data.tokenEstimate is int && data.tokenEstimate >= 0 && data.tokenEstimate <= 200000))
+        && (!('attachmentLabel' in data) || isValidString(data.attachmentLabel, 0, 120))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReminder(data, userId) {
+      return data.keys().hasAll(['ownerId', 'title', 'scheduledAt', 'repeatRule', 'enabled', 'completed', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'notes', 'scheduledAt', 'repeatRule',
+          'enabled', 'completed', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isValidString(data.title, 1, 120)
+        && (!('notes' in data) || isValidString(data.notes, 0, 500))
+        && isValidString(data.scheduledAt, 1, 40)
+        && data.repeatRule in ['none', 'daily', 'weekly']
+        && data.enabled is bool
+        && data.completed is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoutine(data, userId) {
+      return data.keys().hasAll(['ownerId', 'name', 'triggerType', 'triggerValue', 'actionSummary', 'requiresConfirmation', 'enabled', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'triggerType', 'triggerValue', 'actionSummary',
+          'requiresConfirmation', 'enabled', 'lastRunStatus', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isValidString(data.name, 1, 100)
+        && data.triggerType in ['time', 'event']
+        && isValidString(data.triggerValue, 1, 120)
+        && isValidString(data.actionSummary, 1, 300)
+        && data.requiresConfirmation is bool
+        && data.enabled is bool
+        && (!('lastRunStatus' in data) || isValidString(data.lastRunStatus, 0, 80))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReplyDraft(data, userId) {
+      return data.keys().hasAll(['ownerId', 'sourceApp', 'senderName', 'incomingText', 'style', 'language', 'draftText', 'confirmed', 'createdAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'sourceApp', 'senderName', 'incomingText', 'style',
+          'language', 'draftText', 'confirmed', 'createdAt'
+        ])
+        && data.ownerId == userId
+        && data.sourceApp in ['whatsapp', 'messenger']
+        && isValidString(data.senderName, 1, 80)
+        && isValidString(data.incomingText, 1, 1500)
+        && data.style in ['polite', 'concise', 'friendly', 'formal']
+        && data.language in ['en', 'bn']
+        && isValidString(data.draftText, 1, 1500)
+        && data.confirmed is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAndroidProject(data, userId) {
+      return data.keys().hasAll(['ownerId', 'name', 'packageName', 'prompt', 'minSdk', 'targetSdk', 'fileCount', 'buildStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'packageName', 'prompt', 'summary',
+          'minSdk', 'targetSdk', 'fileCount', 'buildStatus', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isValidString(data.name, 1, 80)
+        && isValidString(data.packageName, 3, 120)
+        && isValidString(data.prompt, 1, 2000)
+        && (!('summary' in data) || isValidString(data.summary, 0, 1000))
+        && data.minSdk is int && data.minSdk >= 21 && data.minSdk <= 36
+        && data.targetSdk is int && data.targetSdk >= 21 && data.targetSdk <= 36
+        && data.fileCount is int && data.fileCount >= 0 && data.fileCount <= 100
+        && data.buildStatus in ['ready', 'queued', 'building', 'succeeded', 'failed', 'cancelled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProjectFile(data, userId) {
+      return data.keys().hasAll(['ownerId', 'path', 'language', 'content', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'path', 'language', 'content', 'updatedAt'])
+        && data.ownerId == userId
+        && isValidString(data.path, 1, 200)
+        && data.language in ['kotlin', 'gradle', 'xml', 'json', 'md']
+        && isValidString(data.content, 0, 40000)
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'photoURL', 'language', 'theme', 'avatarStyle',
+          'avatarExpression', 'activeProvider', 'activeModel',
+          'voiceLang', 'voiceName', 'voiceSpeed', 'voicePitch', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /conversations/{conversationId} {
+        allow get: if isOwner(userId) && isValidId(conversationId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(conversationId)
+          && isValidConversation(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(conversationId)
+          && isValidConversation(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'provider', 'model', 'language', 'messageCount',
+            'pinned', 'lastPreview', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(conversationId);
+
+        match /messages/{messageId} {
+          allow get: if isOwner(userId) && isValidId(messageId);
+          allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+          allow create: if isOwner(userId)
+            && isValidId(messageId)
+            && isValidMessage(incoming(), userId)
+            && incoming().createdAt == request.time
+            && exists(/databases/$(database)/documents/users/$(userId)/conversations/$(conversationId));
+          allow delete: if isOwner(userId) && isValidId(messageId);
+        }
+      }
+
+      match /reminders/{reminderId} {
+        allow get: if isOwner(userId) && isValidId(reminderId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(reminderId)
+          && isValidReminder(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(reminderId)
+          && isValidReminder(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'notes', 'scheduledAt', 'repeatRule', 'enabled', 'completed', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(reminderId);
+      }
+
+      match /routines/{routineId} {
+        allow get: if isOwner(userId) && isValidId(routineId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(routineId)
+          && isValidRoutine(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(routineId)
+          && isValidRoutine(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'triggerType', 'triggerValue', 'actionSummary',
+            'requiresConfirmation', 'enabled', 'lastRunStatus', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(routineId);
+      }
+
+      match /replyDrafts/{draftId} {
+        allow get: if isOwner(userId) && isValidId(draftId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(draftId)
+          && isValidReplyDraft(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(draftId)
+          && isValidReplyDraft(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['draftText', 'confirmed']);
+        allow delete: if isOwner(userId) && isValidId(draftId);
+      }
+
+      match /projects/{projectId} {
+        allow get: if isOwner(userId) && isValidId(projectId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(projectId)
+          && isValidAndroidProject(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(projectId)
+          && isValidAndroidProject(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'summary', 'fileCount', 'buildStatus', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(projectId);
+
+        match /files/{fileId} {
+          allow get: if isOwner(userId) && isValidId(fileId);
+          allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+          allow create: if isOwner(userId)
+            && isValidId(fileId)
+            && isValidProjectFile(incoming(), userId)
+            && incoming().updatedAt == request.time
+            && exists(/databases/$(database)/documents/users/$(userId)/projects/$(projectId));
+          allow update: if isOwner(userId)
+            && isValidId(fileId)
+            && isValidProjectFile(incoming(), userId)
+            && incoming().ownerId == existing().ownerId
+            && incoming().path == existing().path
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['content', 'updatedAt']);
+          allow delete: if isOwner(userId) && isValidId(fileId);
+        }
+      }
+    }
+  }
+}

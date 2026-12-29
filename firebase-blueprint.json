@@ -1,0 +1,181 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user preferences, avatar configuration, and server-verified tier metadata.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "language": { "type": "string", "enum": ["en", "bn"] },
+        "theme": { "type": "string", "enum": ["dark", "light", "system"] },
+        "avatarStyle": { "type": "string", "enum": ["orbital", "aurora", "prism", "minimal"] },
+        "avatarExpression": { "type": "string", "enum": ["neutral", "happy", "focused", "curious"] },
+        "activeProvider": { "type": "string", "enum": ["gemini", "groq", "openai-compatible"] },
+        "activeModel": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "voiceLang": { "type": "string", "enum": ["en-US", "bn-BD", "hi-IN"] },
+        "voiceName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "voiceSpeed": { "type": "number" },
+        "voicePitch": { "type": "number" },
+        "tier": { "type": "string", "enum": ["free", "pro"] },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "language", "theme", "avatarStyle", "createdAt", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "A saved multi-turn AI chat conversation owned by a single user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "provider": { "type": "string", "enum": ["gemini", "groq", "openai-compatible"] },
+        "model": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "language": { "type": "string", "enum": ["en", "bn", "hi", "auto"] },
+        "messageCount": { "type": "integer" },
+        "pinned": { "type": "boolean" },
+        "lastPreview": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "provider", "model", "messageCount", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Individual message turn inside a user-owned conversation.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["user", "assistant", "system"] },
+        "content": { "type": "string", "minLength": 1, "maxLength": 30000 },
+        "provider": { "type": "string", "enum": ["gemini", "groq", "openai-compatible"] },
+        "model": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "tokenEstimate": { "type": "integer" },
+        "attachmentLabel": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "role", "content", "createdAt"]
+    },
+    "Reminder": {
+      "title": "Reminder",
+      "description": "Scheduled reminder belonging to a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "scheduledAt": { "type": "string", "maxLength": 40 },
+        "repeatRule": { "type": "string", "enum": ["none", "daily", "weekly"] },
+        "enabled": { "type": "boolean" },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "scheduledAt", "repeatRule", "enabled", "completed", "createdAt", "updatedAt"]
+    },
+    "Routine": {
+      "title": "Routine",
+      "description": "User-approved automation routine with time or event trigger.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "triggerType": { "type": "string", "enum": ["time", "event"] },
+        "triggerValue": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "actionSummary": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "requiresConfirmation": { "type": "boolean" },
+        "enabled": { "type": "boolean" },
+        "lastRunStatus": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "triggerType", "triggerValue", "actionSummary", "requiresConfirmation", "enabled", "createdAt", "updatedAt"]
+    },
+    "ReplyDraft": {
+      "title": "ReplyDraft",
+      "description": "Drafted WhatsApp/Messenger notification reply awaiting or after explicit confirmation.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sourceApp": { "type": "string", "enum": ["whatsapp", "messenger"] },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "incomingText": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "style": { "type": "string", "enum": ["polite", "concise", "friendly", "formal"] },
+        "language": { "type": "string", "enum": ["en", "bn"] },
+        "draftText": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "confirmed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "sourceApp", "senderName", "incomingText", "style", "language", "draftText", "confirmed", "createdAt"]
+    },
+    "AndroidProject": {
+      "title": "AndroidProject",
+      "description": "AI-generated Kotlin and Jetpack Compose Android starter project metadata.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "packageName": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "prompt": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "summary": { "type": "string", "maxLength": 1000 },
+        "minSdk": { "type": "integer" },
+        "targetSdk": { "type": "integer" },
+        "fileCount": { "type": "integer" },
+        "buildStatus": { "type": "string", "enum": ["ready", "queued", "building", "succeeded", "failed", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "packageName", "prompt", "minSdk", "targetSdk", "fileCount", "buildStatus", "createdAt", "updatedAt"]
+    },
+    "ProjectFile": {
+      "title": "ProjectFile",
+      "description": "Source file belonging to an AI-generated Android project.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "path": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "language": { "type": "string", "enum": ["kotlin", "gradle", "xml", "json", "md"] },
+        "content": { "type": "string", "maxLength": 40000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "path", "language", "content", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile and preferences."
+    },
+    "/users/{userId}/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Owner-only conversation metadata."
+    },
+    "/users/{userId}/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Owner-only messages within a conversation."
+    },
+    "/users/{userId}/reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/Reminder" },
+      "description": "Owner-only scheduled reminders."
+    },
+    "/users/{userId}/routines/{routineId}": {
+      "schema": { "$ref": "#/entities/Routine" },
+      "description": "Owner-only automation routines."
+    },
+    "/users/{userId}/replyDrafts/{draftId}": {
+      "schema": { "$ref": "#/entities/ReplyDraft" },
+      "description": "Owner-only drafted messaging replies."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/AndroidProject" },
+      "description": "Owner-only generated Android projects."
+    },
+    "/users/{userId}/projects/{projectId}/files/{fileId}": {
+      "schema": { "$ref": "#/entities/ProjectFile" },
+      "description": "Owner-only source files inside an Android project."
+    }
+  }
+}

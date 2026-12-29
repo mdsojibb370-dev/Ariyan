@@ -1,0 +1,167 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Plus Jakarta Sans", "Hind Siliguri", system-ui, sans-serif;
+  --font-sans: "Manrope", "Hind Siliguri", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --bg: #F4F7FC;
+  --surface: #FFFFFF;
+  --surface-elevated: #EAF0F9;
+  --text-primary: #0B1220;
+  --text-secondary: #475569;
+  --text-muted: #64748B;
+  --border-subtle: rgba(15, 23, 42, 0.10);
+  --primary: #2563EB;
+  --accent: #0891B2;
+}
+
+.dark {
+  --bg: #060D1F;
+  --surface: #0D1730;
+  --surface-elevated: #132040;
+  --text-primary: #EEF2FF;
+  --text-secondary: #B4C2DA;
+  --text-muted: #8295B5;
+  --border-subtle: rgba(148, 163, 184, 0.14);
+  --primary: #2563EB;
+  --accent: #06B6D4;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--bg);
+    color: var(--text-primary);
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  .dark body {
+    letter-spacing: 0.008em;
+  }
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.nura-surface {
+  background-color: var(--surface);
+  border: 1px solid var(--border-subtle);
+}
+
+.nura-elevated {
+  background-color: var(--surface-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+/* Avatar compositor-only animations */
+@keyframes nura-float {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  50% { transform: translateY(-4px) scale(1.015); }
+}
+
+@keyframes nura-spin-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes nura-spin-rev {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+@keyframes nura-pulse-ring {
+  0%, 100% { transform: scale(1); opacity: 0.45; }
+  50% { transform: scale(1.12); opacity: 0.9; }
+}
+
+.anim-nura-float {
+  animation: nura-float 4.8s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+.anim-nura-spin-slow {
+  animation: nura-spin-slow 18s linear infinite;
+}
+
+.anim-nura-spin-fast {
+  animation: nura-spin-slow 4.2s linear infinite;
+}
+
+.anim-nura-spin-rev {
+  animation: nura-spin-rev 12s linear infinite;
+}
+
+.anim-nura-ring {
+  animation: nura-pulse-ring 2.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-nura-float,
+  .anim-nura-spin-slow,
+  .anim-nura-spin-fast,
+  .anim-nura-spin-rev,
+  .anim-nura-ring {
+    animation: none !important;
+  }
+}
+
+/* Clean custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.25);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.45);
+}
+
+/* Markdown prose inside chat */
+.nura-prose p { margin-bottom: 0.6rem; line-height: 1.65; }
+.nura-prose p:last-child { margin-bottom: 0; }
+.nura-prose ul { list-style: disc; padding-left: 1.25rem; margin-bottom: 0.6rem; }
+.nura-prose ol { list-style: decimal; padding-left: 1.25rem; margin-bottom: 0.6rem; }
+.nura-prose li { margin-bottom: 0.2rem; }
+.nura-prose h1, .nura-prose h2, .nura-prose h3 {
+  font-weight: 700;
+  margin-top: 0.85rem;
+  margin-bottom: 0.4rem;
+}
+.nura-prose h1 { font-size: 1.15rem; }
+.nura-prose h2 { font-size: 1.05rem; }
+.nura-prose h3 { font-size: 0.96rem; }
+.nura-prose a { color: #06B6D4; text-decoration: underline; }
+.nura-prose blockquote {
+  padding: 0.5rem 0.9rem;
+  border-radius: 0.75rem;
+  background: rgba(37, 99, 235, 0.08);
+  margin: 0.5rem 0;
+}
+.nura-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.6rem 0;
+  font-size: 0.85rem;
+}
+.nura-prose th, .nura-prose td {
+  border: 1px solid var(--border-subtle);
+  padding: 0.35rem 0.6rem;
+  text-align: left;
+}
